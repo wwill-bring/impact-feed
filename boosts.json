@@ -1,0 +1,211 @@
+{
+  "_how": "Brand Product Boosts to feature (Impact > Product Boost). Each boost gets its own feed (boost-<name>.xml), adds its 'search' terms to the Best Buy download, and marks its products 'Featured' in every feed. All boosts together: bestbuy-boosts.xml. Matching works like feeds.json: brands, departments, include, exclude. Optional: 'until': 'YYYY-MM-DD' to stop a boost on a date, 'active': false to pause it, 'feed' to pick the feed name, 'max_items' (default 30). Don't put commission rates or budgets here: this repo is public. Rates go in the PAYOUT_RULES secret.",
+  "boosts": [
+    {
+      "id": 12342,
+      "name": "SteelSeries",
+      "brands": [
+        "steelseries"
+      ],
+      "search": [
+        "SteelSeries"
+      ]
+    },
+    {
+      "id": 12375,
+      "name": "Electrolux Kitchen",
+      "brands": [
+        "electrolux"
+      ],
+      "departments": [
+        "appliances"
+      ],
+      "exclude": [
+        "filter",
+        "replacement",
+        "part"
+      ],
+      "search": [
+        "Electrolux"
+      ]
+    },
+    {
+      "id": 12385,
+      "name": "Roku TVs",
+      "brands": [
+        "roku"
+      ],
+      "departments": [
+        "flat-screen tvs"
+      ],
+      "search": [
+        "Roku TV"
+      ]
+    },
+    {
+      "id": 12406,
+      "name": "Ring Home Security",
+      "brands": [
+        "ring"
+      ],
+      "departments": [
+        "home security",
+        "smart home"
+      ],
+      "search": [
+        "Ring doorbell",
+        "Ring camera",
+        "Ring alarm"
+      ]
+    },
+    {
+      "id": 12415,
+      "name": "Epson Projectors",
+      "brands": [
+        "epson"
+      ],
+      "departments": [
+        "projector"
+      ],
+      "exclude": [
+        "replacement lamp",
+        "projector screen",
+        "mount",
+        "cable"
+      ],
+      "search": [
+        "Epson projector"
+      ]
+    },
+    {
+      "id": 12422,
+      "name": "Epson EcoTank Printers",
+      "brands": [
+        "epson"
+      ],
+      "include": [
+        "ecotank"
+      ],
+      "exclude": [
+        "bottle",
+        "refill"
+      ],
+      "search": [
+        "Epson EcoTank"
+      ]
+    },
+    {
+      "id": 12437,
+      "name": "Dyson Floor Care",
+      "brands": [
+        "dyson"
+      ],
+      "include": [
+        "vacuum",
+        "wet",
+        "cordless",
+        "stick",
+        "robot"
+      ],
+      "exclude": [
+        "battery",
+        "filter",
+        "replacement",
+        "tool kit"
+      ],
+      "search": [
+        "Dyson vacuum"
+      ]
+    },
+    {
+      "id": 12441,
+      "name": "Sony TVs and Home Theater",
+      "brands": [
+        "sony"
+      ],
+      "departments": [
+        "flat-screen tvs",
+        "home theater",
+        "sound bars",
+        "home audio"
+      ],
+      "exclude": [
+        "mount",
+        "cable",
+        "remote"
+      ],
+      "search": [
+        "Sony TV",
+        "Sony Bravia",
+        "Sony soundbar"
+      ]
+    },
+    {
+      "id": 12446,
+      "name": "HP Smart Tank Printers",
+      "brands": [
+        "hp"
+      ],
+      "include": [
+        "smart tank"
+      ],
+      "exclude": [
+        "bottle",
+        "cartridge"
+      ],
+      "search": [
+        "HP Smart Tank"
+      ]
+    },
+    {
+      "id": 12452,
+      "name": "HP Laser Printers",
+      "brands": [
+        "hp"
+      ],
+      "include": [
+        "laserjet",
+        "laser printer"
+      ],
+      "exclude": [
+        "toner",
+        "cartridge"
+      ],
+      "search": [
+        "HP LaserJet"
+      ]
+    },
+    {
+      "id": 12467,
+      "name": "LG TVs",
+      "brands": [
+        "lg"
+      ],
+      "departments": [
+        "flat-screen tvs"
+      ],
+      "search": [
+        "LG OLED TV",
+        "LG TV"
+      ]
+    },
+    {
+      "id": 12474,
+      "name": "Haier Kitchen",
+      "brands": [
+        "haier"
+      ],
+      "departments": [
+        "appliances"
+      ],
+      "exclude": [
+        "filter",
+        "replacement",
+        "part"
+      ],
+      "search": [
+        "Haier"
+      ]
+    }
+  ]
+}

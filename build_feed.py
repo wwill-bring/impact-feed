@@ -151,6 +151,39 @@ def fetch_from_ftp():
 API_BASE = "https://api.impact.com"
 CATALOG_INFO = {}          # catalog id -> program label (filled while downloading)
 BOOSTED = set()            # catalog ids whose products are shown first ("boost": true)
+BOOSTS = []                # active brand Product Boost promotions (boosts.json)
+
+
+def _slug(t):
+    return re.sub(r"[^a-z0-9]+", "-", str(t).lower()).strip("-")
+
+
+def load_boosts():
+    """boosts.json: brand Product Boost promotions to feature. Each one becomes its own feed,
+    adds its searches to the store's catalog, and marks its products as featured."""
+    path = os.path.join(HERE, "boosts.json")
+    if not os.path.exists(path):
+        return []
+    data = json.load(open(path, encoding="utf-8"))
+    today = datetime.date.today().isoformat()
+    out = []
+    for b in data.get("boosts", []):
+        if not isinstance(b, dict) or b.get("active") is False:
+            continue
+        if b.get("until") and str(b["until"]) < today:
+            print(f"Boost '{b.get('name')}' ended {b['until']}; skipping")
+            continue
+        b = dict(b)
+        b["feed"] = b.get("feed") or "boost-" + _slug(b.get("name", b.get("id", "")))
+        b["catalog"] = str(b.get("catalog", "21610"))
+        out.append(b)
+    return out
+
+
+def boost_rule(b):
+    return {"programs": b.get("programs", ["best buy"]), "brands": b.get("brands", []),
+            "departments": b.get("departments", []), "include": b.get("include", []),
+            "exclude": b.get("exclude", [])}
 DEPT_FIELD = {}            # catalog id -> field that holds the store's department (catalogs.json "department_field")
 SURVEY = {}                # catalog id -> {field: {value: count}} for spotting popularity fields
 SURVEY_FIELDS = ("labels", "text1", "text2", "text3", "numeric1", "numeric2", "numeric3",
@@ -340,7 +373,11 @@ def iter_api_rows():
     query = env("API_QUERY")                                    # optional, e.g. DiscountPercentage > 10
     for c in cats:
         cid = str(c.get("Id"))
-        opts = conf.get(cid, {})
+        opts = dict(conf.get(cid, {}))
+        extra = [kw for b in BOOSTS if b["catalog"] == cid for kw in b.get("search", [])]
+        if extra:                       # boosts.json searches run on top of the catalog's own
+            have = {k.lower() for k in opts.get("search", [])}
+            opts["search"] = list(opts.get("search", [])) + [k for k in dict.fromkeys(extra) if k.lower() not in have]
         label = opts.get("label", "")
         # Program label = our label + brand + campaign + catalog name ("cabela", "nflshop", "target" all work)
         program = " ".join(dict.fromkeys(x for x in (label, str(c.get("AdvertiserName") or ""),
@@ -441,6 +478,35 @@ def _norm_url(u):
     return u.rstrip("/")
 
 
+COLOR_WORDS = (
+    "black white gray grey silver gold rose red blue navy green purple pink brown beige tan cream ivory "
+    "orange yellow teal mocha graphite charcoal midnight sand olive khaki burgundy maroon speckled deep "
+    "light dark matte heather royal sky slate stone titanium platinum espresso natural camo lavender mint "
+    "coral copper bronze champagne onyx pearl jet arctic glacier frost storm sage plum wine aqua turquoise "
+    "multi multicolor color colour clear transparent"
+).split()
+_COLOR_RE = re.compile(r"\b(" + "|".join(COLOR_WORDS) + r")\b")
+
+
+def family_key(name, row=None):
+    """One key for all colors/versions of the same product, so a feed shows each product once.
+    Uses the store's product-group ID when it has one; otherwise the name without its color."""
+    for k in ("itemgroupid", "item_group_id", "item group id", "parentsku", "parent_sku", "parent sku",
+              "parentid", "parent_id", "productgroupid"):
+        v = (row or {}).get(k)
+        if v and str(v).strip():
+            return "g:" + str(v).strip().lower()
+    n = name.lower()
+    parts = [p.strip() for p in re.split(r"\s+[-–—|]\s+", n) if p.strip()]
+    if len(parts) >= 3:                 # Best Buy style "Brand - Product - Details - Color": drop the last part
+        parts = parts[:-1]
+    n = " ".join(parts)
+    n = _COLOR_RE.sub(" ", n)
+    n = re.sub(r"\([^)]*\)", lambda m: m.group(0) if re.search(r"\d", m.group(0)) else " ", n)  # "(Black)" goes, "(2026)" stays
+    n = re.sub(r"[/,]+", " ", n)
+    return re.sub(r"\s+", " ", n).strip()
+
+
 def to_item(r):
     name, url = pick(r, "name"), pick(r, "url")
     if not name or not url:
@@ -477,6 +543,7 @@ def to_item(r):
         "_boost": r.get("_boost") == "1",
         "_sku": (r.get("catalogitemid") or r.get("unique merchant sku") or r.get("sku") or "").strip().lower(),
         "_dest": _norm_url(_destination(url)),
+        "_family": family_key(name, r),
         "_text": " ".join([name, pick(r, "brand"), pick(r, "category"), pick(r, "ptype"), pick(r, "labels")]).lower(),
     }
 
@@ -486,6 +553,8 @@ def matches(item, rule):
     exc = [w.lower() for w in rule.get("exclude", [])]
     brands = [b.lower() for b in rule.get("brands", [])]
     programs = [p.lower().replace("'", "") for p in rule.get("programs", [])]
+    if rule.get("boosted") and not item.get("_boosts"):
+        return False
     if programs and not any(p in item.get("program", "").lower().replace("'", "") for p in programs):
         return False
     depts = [d.lower() for d in rule.get("departments", [])]
@@ -509,7 +578,39 @@ def money(v, cur):
     return f"{sym}{v:,.2f}"
 
 
-def write_rss(path, name, items, now):
+# Where each feed is used. Every channel gets its own copy of each RSS feed, at docs/<channel>/<feed>.xml,
+# with the links labeled for Impact's SubID reports: subId1 = channel, subId2 = feed.
+# The plain docs/<feed>.xml is labeled subId1=rss (anything not switched to a channel copy yet).
+CHANNELS = ["beehiiv-bmtn", "beehiiv-bmts", "mailchimp-bmtn", "mailchimp-bmts"]
+
+
+def _sub(v):
+    return re.sub(r"[^a-z0-9._-]+", "-", str(v).lower()).strip("-")[:64]
+
+
+def tag_url(url, subs):
+    """Add Impact SubIDs (subId1, subId2, subId3) to an Impact tracking link; other links are left alone."""
+    if not subs or not url or "/c/" not in url:
+        return url
+    parts = urllib.parse.urlsplit(url)
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+         if k.lower() not in {k2.lower() for k2 in subs}]
+    q += [(k, _sub(v)) for k, v in subs.items() if v]
+    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(q)))
+
+
+def write_feed_files(fname, sel, now, now_dt):
+    """JSON for the story widget (it adds its own SubIDs when clicked) + RSS for each channel."""
+    clean = [{k: v for k, v in i.items() if not k.startswith("_")} for i in sel]
+    with open(f"docs/{fname}.json", "w", encoding="utf-8") as f:
+        json.dump({"feed": fname, "updated": now_dt.isoformat(), "items": clean}, f, ensure_ascii=False)
+    write_rss(f"docs/{fname}.xml", fname, sel, now, {"subId1": "rss", "subId2": fname})
+    for ch in CHANNELS:
+        os.makedirs(f"docs/{ch}", exist_ok=True)
+        write_rss(f"docs/{ch}/{fname}.xml", fname, sel, now, {"subId1": ch, "subId2": fname})
+
+
+def write_rss(path, name, items, now, subs=None):
     title = env("FEED_TITLE", "Product Picks") + ("" if name == "all" else f" — {name.title()}")
     out = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -521,7 +622,8 @@ def write_rss(path, name, items, now):
         f"<lastBuildDate>{now}</lastBuildDate>",
     ]
     for i in items:
-        u = html.escape(i["url"])
+        link = tag_url(i["url"], subs)
+        u = html.escape(link)
         body = []
         if i["image"]:
             body.append(f'<p><a href="{u}" rel="sponsored nofollow"><img src="{html.escape(i["image"])}" alt="{html.escape(i["name"])}" style="max-width:100%"/></a></p>')
@@ -538,7 +640,7 @@ def write_rss(path, name, items, now):
             body.append(f"<p>{html.escape(i['desc'])}</p>")
         body.append(f'<p><a href="{u}" rel="sponsored nofollow">Shop now</a></p>')
         t = i["name"] + (f" — {i['discount']}% off" if i["discount"] else "")
-        out += ["<item>", f"<title>{escape(t)}</title>", f"<link>{escape(i['url'])}</link>",
+        out += ["<item>", f"<title>{escape(t)}</title>", f"<link>{escape(link)}</link>",
                 f'<guid isPermaLink="false">{escape(i["id"])}</guid>', f"<pubDate>{now}</pubDate>",
                 f"<description><![CDATA[{''.join(body)}]]></description>"]
         if i.get("department") or i["category"]:
@@ -847,6 +949,9 @@ def build_offers():
 
 
 def main():
+    BOOSTS[:] = load_boosts()
+    if BOOSTS:
+        print(f"Using boosts.json ({len(BOOSTS)} active boosts)")
     local = [p.strip() for p in env("LOCAL_FILE").split(",") if p.strip()]
     downloaded = []
     if local:
@@ -885,6 +990,15 @@ def main():
 
     items = apply_payouts(items)
 
+    for b in BOOSTS:                    # mark products that are in a brand's Product Boost
+        rule, n = boost_rule(b), 0
+        for i in items:
+            if matches(i, rule):
+                i.setdefault("_boosts", []).append(b["feed"])
+                i["featured"] = True
+                n += 1
+        print(f"Boost '{b.get('name')}': {n} products")
+
     sort_by = env("SORT_BY", "discount").lower()
     if sort_by == "discount":
         items.sort(key=lambda i: i["discount"], reverse=True)
@@ -907,12 +1021,20 @@ def main():
     cfg_path = os.path.join(HERE, "feeds.json")
     feeds = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {"all": {}}
     feeds.setdefault("all", {})
+    for b in BOOSTS:                    # one feed per boost, plus one with every boost mixed together
+        r = boost_rule(b)
+        r.update(sort=b.get("sort", "payout"), max_items=b.get("max_items", 30))
+        feeds.setdefault(b["feed"], r)
+    if BOOSTS:
+        feeds.setdefault("bestbuy-boosts", {"boosted": True, "mix": True, "sort": "payout"})
     max_items = int(env("MAX_ITEMS", "60") or 60)
 
     os.makedirs("docs", exist_ok=True)
     now_dt = datetime.datetime.now(datetime.timezone.utc)
     now = email.utils.format_datetime(now_dt)
     for fname, rule in feeds.items():
+        if fname.startswith("_") or not isinstance(rule, dict):
+            continue
         cap = int(rule.get("max_items", max_items))
         sel, names = [], set()
         pool = items
@@ -922,37 +1044,44 @@ def main():
             pool = sorted(items, key=lambda i: (i["_boost"], (i["_rate"] or 0) * (i["price"] or 0), i["discount"]),
                           reverse=True)
         for i in pool:
-            if len(sel) >= cap:
+            if len(sel) >= cap and not rule.get("mix"):
                 break
-            key = i["name"].strip().lower()
+            key = i.get("_family") or i["name"].strip().lower()   # each product once, not every color
             if key not in names and matches(i, rule):
                 names.add(key)
                 sel.append(i)
+        if rule.get("mix"):             # take turns between boosts so one brand doesn't fill the feed
+            groups = {}
+            for i in sel:
+                groups.setdefault((i.get("_boosts") or [""])[0], []).append(i)
+            sel, queues = [], list(groups.values())
+            while queues and len(sel) < cap:
+                for q in queues:
+                    if q and len(sel) < cap:
+                        sel.append(q.pop(0))
+                queues = [q for q in queues if q]
         if rule.get("fill") and len(sel) < cap:
             # Top up with the same stores' best deals when there aren't enough matches
             base_rule = {k: v for k, v in rule.items() if k in ("programs", "brands", "exclude")}
             have = {i["id"] for i in sel}
-            sel += [i for i in items if i["id"] not in have and matches(i, base_rule)][: cap - len(sel)]
-        clean = [{k: v for k, v in i.items() if not k.startswith("_")} for i in sel]
-        with open(f"docs/{fname}.json", "w", encoding="utf-8") as f:
-            json.dump({"feed": fname, "updated": now_dt.isoformat(), "items": clean}, f, ensure_ascii=False)
-        write_rss(f"docs/{fname}.xml", fname, sel, now)
+            for i in items:
+                if len(sel) >= cap:
+                    break
+                key = i.get("_family") or i["name"].strip().lower()
+                if i["id"] not in have and key not in names and matches(i, base_rule):
+                    names.add(key)
+                    sel.append(i)
+        write_feed_files(fname, sel, now, now_dt)
         print(f"Feed '{fname}': {len(sel)} items -> docs/{fname}.json, docs/{fname}.xml")
 
     for fname, sel in build_offers().items():
-        clean = [{k: v for k, v in i.items() if not k.startswith("_")} for i in sel]
-        with open(f"docs/{fname}.json", "w", encoding="utf-8") as f:
-            json.dump({"feed": fname, "updated": now_dt.isoformat(), "items": clean}, f, ensure_ascii=False)
-        write_rss(f"docs/{fname}.xml", fname, sel, now)
+        write_feed_files(fname, sel, now, now_dt)
         print(f"Offers feed '{fname}': {len(sel)} items -> docs/{fname}.json, docs/{fname}.xml")
 
     for fname, sel in resolve_picks(items, in_stock_only, ok_stock).items():
         if fname in feeds:
             print(f"WARNING: picks list '{fname}' has the same name as a feeds.json topic; the picks list wins")
-        clean = [{k: v for k, v in i.items() if not k.startswith("_")} for i in sel]
-        with open(f"docs/{fname}.json", "w", encoding="utf-8") as f:
-            json.dump({"feed": fname, "updated": now_dt.isoformat(), "items": clean}, f, ensure_ascii=False)
-        write_rss(f"docs/{fname}.xml", fname, sel, now)
+        write_feed_files(fname, sel, now, now_dt)
         print(f"Picks feed '{fname}': {len(sel)} items -> docs/{fname}.json, docs/{fname}.xml")
 
 

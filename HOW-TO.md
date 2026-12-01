@@ -28,6 +28,7 @@ Each entry creates one feed, with up to 60 products sorted by biggest discount.
 Store names for `programs`: `target`, `best buy`, `cabela`, `banana republic`, `gap factory`, `athleta`, `nfl shop`, `nhl shop`, `nba store`, `mlb shop`, `wnba`.
 
 **Tips**
+- Each product appears once per feed: other colors of the same product (e.g. "Ring Battery Doorbell - Mocha" and "- Speckled White") are skipped, and the next different product is shown instead.
 - Words match the start of a word, so `hat` also matches "hats" and `cap` also matches "captain". Use `exclude` to drop mistakes.
 - Feed names should be lowercase, with dashes instead of spaces.
 - Put a comma between entries. A missing comma breaks the file, and the run log will show an error.
@@ -62,6 +63,26 @@ The run log lists anything it couldn't find under `not found:`.
 - `pull: false`: skip the general 20,000-product download and use **only** the `search` terms. Best Buy and Target work this way, so they focus on mainstream, well-paying departments instead of a random slice.
 - `department_field`: which field holds the store's department (Best Buy `category`, Target and Gap `labels`, Fanatics `text2`). Every product in the feeds gets a `department`.
 
+## 3b. Brand Product Boosts: `boosts.json`
+
+Best Buy runs **Product Boosts** in Impact (Impact → Product Boost): brands pay extra on their products for a while. `boosts.json` lists the ones to feature:
+
+```json
+{"id": 12406, "name": "Ring Home Security", "brands": ["ring"], "departments": ["home security"], "search": ["Ring doorbell"]}
+```
+
+Each boost:
+- gets its **own feed**, `boost-<name>.xml` (e.g. `boost-ring-home-security.xml`);
+- adds its `search` words to the Best Buy download, so its products are always pulled in;
+- marks its products **Featured**: story boxes show a "Featured" badge when there's no sale badge.
+
+`bestbuy-boosts.xml` mixes every active boost together, taking turns so one brand doesn't fill it.
+
+- `brands`, `departments`, `include`, `exclude` work like `feeds.json`.
+- `"until": "2026-12-31"` stops a boost on that date; `"active": false` pauses it.
+- The run log shows `Boost 'Ring Home Security': 42 products`. 0 means the words need adjusting.
+- **Don't put rates or budgets in this file** (the repo is public). If a boost has a new rate, add it to the `PAYOUT_RULES` secret.
+
 ## 4. Payout rules: the `PAYOUT_RULES` secret (not a file in this repo)
 
 Each brand's Impact contract says what each department or brand pays. The script uses those rules to:
@@ -94,8 +115,28 @@ Services don't have product catalogs, so their feeds are built from the **ads** 
 
 Feeds: `justanswer`, `rocketlawyer`, and `services` (both).
 
+## 6. Tracking which placement made the sale (Impact SubIDs)
+
+Every product link is labeled so Impact can report sales by placement:
+
+| Label | Means | Values |
+|---|---|---|
+| `subId1` | where the click came from | `web-bmtn`, `web-bmts` (story boxes), `beehiiv-bmtn`, `beehiiv-bmts`, `mailchimp-bmtn`, `mailchimp-bmts`, `rss` (anything still on a plain feed link) |
+| `subId2` | which feed | e.g. `vikings`, `bestbuy-boosts` |
+| `subId3` | which story (story boxes only) | the `&tag=` value in the iframe code, e.g. `&tag=vikings-week-14` |
+
+**Use the right feed address for each newsletter.** Each feed has a copy per newsletter:
+- beehiiv, Bring Me The News: `https://wwill-bring.github.io/impact-feed/beehiiv-bmtn/<feed>.xml`
+- beehiiv, Bring Me The Sports: `.../impact-feed/beehiiv-bmts/<feed>.xml`
+- Mailchimp: `.../impact-feed/mailchimp-bmtn/<feed>.xml` or `.../mailchimp-bmts/<feed>.xml`
+
+Story boxes label themselves. To see which story sold, add `&tag=` plus a short name for the story to the iframe link, e.g. `...embed.html?feed=vikings&count=4&tag=vikings-week-14`.
+
+**In Impact:** Reports → Performance by SubID (or the Actions report, adding the SubID columns). Labels only cover clicks after this change.
+
 ## Using a feed
 
 - **beehiiv:** add it as an external RSS feed, then use an RSS block in the post.
 - **Mailchimp:** in the Code block, change the feed name in the `*|FEEDBLOCK:...|*` line.
+- **Story pages (iframe):** `<iframe src="https://wwill-bring.github.io/impact-feed/embed.html?feed=vikings&count=4&title=Shop%20Vikings%20gear&color=4f2683" width="100%" height="520" style="border:0;width:100%" loading="lazy" title="Shopping deals"></iframe>`. `color` sets the button and badge color (a hex code without #; default teal). Ready-made codes are in the Best Buy and Fanatics Ad Codes spreadsheets.
 - **Website widget:** `<div class="bmtn-deals" data-feed="vikings-jerseys" data-count="4"></div>`
