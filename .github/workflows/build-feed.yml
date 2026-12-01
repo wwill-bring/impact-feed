@@ -11,6 +11,7 @@ on:
       - "feeds.json"
       - "catalogs.json"
       - "build_feed.py"
+      - "boosts.json"
 
 # If you save several edits in a row, only the newest run finishes
 # (an older run still in progress is cancelled, since the newest has all the changes).
