@@ -23,7 +23,7 @@ html,body{overflow:hidden}
 <div id="w" class="bmtn-deals"></div>
 <script>
   var p = new URLSearchParams(location.search), w = document.getElementById("w");
-  ["feed","count","title","brand","program","shuffle","disclosure","color"].forEach(function (k) { if (p.has(k)) w.setAttribute("data-" + k, p.get(k)); });
+  ["feed","count","title","brand","program","shuffle","disclosure","color","tag"].forEach(function (k) { if (p.has(k)) w.setAttribute("data-" + k, p.get(k)); });
 </script>
 <script src="widget.js"></script>
 <script>

@@ -12,6 +12,7 @@
  *   data-brand       only show products whose brand contains this text
  *   data-program     only show products from one affiliate program, e.g. "cabela"
  *   data-disclosure  replace the disclosure sentence
+ *   data-tag         label for Impact reports (subId3), e.g. the story's slug
  *   data-color       button and sale-badge color as a hex code, e.g. "0b4f5c" (default teal)
  */
 (function () {
@@ -85,6 +86,8 @@
     var program = (el.getAttribute("data-program") || "").toLowerCase().replace(/'/g, "");
     var doShuffle = el.getAttribute("data-shuffle") !== "false";
     var disclosure = el.getAttribute("data-disclosure") || DISCLOSURE;
+    // subId3: the story. Set data-tag / &tag= to label it; otherwise the page's address is used when known.
+    var tag = el.getAttribute("data-tag") || (window.top === window.self ? location.pathname.split("/").filter(Boolean).pop() : "") || "";
     var color = (el.getAttribute("data-color") || "").replace(/^#/, "");
     if (/^[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(color)) el.style.setProperty("--bd-accent", "#" + color);
 
@@ -97,13 +100,16 @@
       items = items.slice(0, count);
       if (!items.length) { el.style.display = "none"; return; }
 
+      var subs = { subId1: site(), subId2: feed, subId3: tag };
       var cards = items.map(function (i) {
+        i = Object.assign({}, i, { url: tagUrl(i.url, subs) });
         var img = i.image
           ? '<img src="' + esc(i.image) + '" alt="' + esc(i.name) + '" loading="lazy" decoding="async">'
           : "";
         return '<a class="bmtn-deals__card" href="' + esc(i.url) + '" target="_blank" rel="sponsored nofollow noopener">' +
           '<div class="bmtn-deals__img">' + img +
-            (i.discount ? '<span class="bmtn-deals__badge">' + i.discount + '% off</span>' : "") + "</div>" +
+            (i.discount ? '<span class="bmtn-deals__badge">' + i.discount + '% off</span>'
+              : i.featured ? '<span class="bmtn-deals__badge">Featured</span>' : "") + "</div>" +
           '<div class="bmtn-deals__body">' +
             (i.brand ? '<div class="bmtn-deals__brand">' + esc(i.brand) + "</div>" : "") +
             '<div class="bmtn-deals__name">' + esc(i.name) + "</div>" +
@@ -119,6 +125,25 @@
         '<p class="bmtn-deals__disc">' + esc(disclosure) + "</p>" +
         '<div class="bmtn-deals__grid">' + cards + "</div>";
     }).catch(function () { el.style.display = "none"; });
+  }
+
+  // Impact SubIDs, so Impact's reports show which site, feed and story each sale came from.
+  function clean(v) { return String(v || "").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64); }
+  function site() {
+    var host = location.hostname, inFrame = window.top !== window.self;
+    if (inFrame) { try { host = new URL(document.referrer).hostname; } catch (e) { host = ""; } }
+    host = host.replace(/^www\./, "");
+    if (/bringmethesports/.test(host)) return "web-bmts";
+    if (/bringmethenews/.test(host)) return "web-bmtn";
+    return host ? "web-" + clean(host) : "web";
+  }
+  function tagUrl(url, subs) {
+    if (!url || url.indexOf("/c/") < 0) return url;
+    try {
+      var u = new URL(url);
+      Object.keys(subs).forEach(function (k) { if (subs[k]) u.searchParams.set(k, clean(subs[k])); });
+      return u.toString();
+    } catch (e) { return url; }
   }
 
   function init() { [].forEach.call(document.querySelectorAll(".bmtn-deals"), render); }
