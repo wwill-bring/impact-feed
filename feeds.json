@@ -702,12 +702,27 @@
       "best buy"
     ],
     "departments": [
-      "smart home > home security & monitoring"
+      "home security",
+      "smart home"
     ],
     "brands": [
       "ring"
     ],
     "max_items": 20,
+    "sort": "payout"
+  },
+  "bestbuy-dell-gaming": {
+    "programs": [
+      "best buy"
+    ],
+    "brands": [
+      "dell",
+      "alienware"
+    ],
+    "departments": [
+      "gaming laptops"
+    ],
+    "max_items": 30,
     "sort": "payout"
   }
 }
