@@ -14,7 +14,15 @@ html,body{overflow:hidden}
 .bmtn-deals .bmtn-deals__grid{display:grid !important;grid-template-columns:repeat(var(--cols,4),minmax(0,240px)) !important;gap:14px}
 .bmtn-deals .bmtn-deals__card.is-hidden{display:none !important}
 .bmtn-deals .bmtn-deals__brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bmtn-deals .bmtn-deals__name{min-height:3.9em}
+.bmtn-deals .bmtn-deals__name{min-height:3.9em;max-height:3.9em}
+/* Same height at every screen width, so one iframe height fits phones and desktops with no gap:
+   fixed photo box, one-line heading, brand and disclosure, three-line names. */
+.bmtn-deals .bmtn-deals__img{aspect-ratio:auto !important;height:150px}
+.bmtn-deals .bmtn-deals__title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmtn-deals .bmtn-deals__disc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmtn-deals .bmtn-deals__price{min-height:1.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmtn-deals .bmtn-deals__code{display:none}
+@media (max-width:420px){.bmtn-deals .bmtn-deals__disc{font-size:11px}}
 @media (max-width:480px){.bmtn-deals .bmtn-deals__grid{gap:10px}}
 </style>
 </head>
