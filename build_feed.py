@@ -1051,13 +1051,23 @@ def main():
         elif rule.get("sort") == "earnings":  # highest estimated earnings per sale (rate x price) first
             pool = sorted(items, key=lambda i: (i["_boost"], (i["_rate"] or 0) * (i["price"] or 0), i["discount"]),
                           reverse=True)
+        per_brand = int(rule.get("max_per_brand", 0) or 0)   # e.g. 2: no more than 2 products from one brand
+        brand_count = {}
         for i in pool:
             if len(sel) >= cap and not rule.get("mix"):
                 break
             key = i.get("_family") or i["name"].strip().lower()   # each product once, not every color
+            if rule.get("one_per_model"):     # also treat sizes of the same model as one product (65" and 75" QM8L)
+                key = re.sub(r'\b\d{2,3}(\.\d)?\s*("|in\b|inch(es)?)?\s*(class\b)?', " ", key)
+                key = re.sub(r"\s+", " ", key).strip()
+            b = (i.get("brand") or "").strip().lower()
+            if per_brand and b and brand_count.get(b, 0) >= per_brand:
+                continue
             if key not in names and matches(i, rule):
                 names.add(key)
                 sel.append(i)
+                if b:
+                    brand_count[b] = brand_count.get(b, 0) + 1
         if rule.get("mix"):             # take turns between boosts so one brand doesn't fill the feed
             groups = {}
             for i in sel:

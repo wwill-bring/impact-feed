@@ -1024,6 +1024,8 @@
     "sort": "earnings",
     "max_items": 30,
     "shuffle_top": 12,
-    "max_price": 3000
+    "max_price": 3000,
+    "max_per_brand": 2,
+    "one_per_model": true
   }
 }
