@@ -28,7 +28,7 @@ Standard library only. Settings come from environment variables
   IN_STOCK_ONLY        "true" to drop out-of-stock items (default true)
   SORT_BY              "discount", "newest", or "none" (default discount)
 """
-import csv, ftplib, gzip, io, json, os, sys, datetime, email.utils, html, zipfile, tempfile, urllib.parse, urllib.request, urllib.error, base64, time, re
+import csv, ftplib, random, gzip, io, json, os, sys, datetime, email.utils, html, zipfile, tempfile, urllib.parse, urllib.request, urllib.error, base64, time, re
 from xml.sax.saxutils import escape
 
 csv.field_size_limit(10_000_000)
@@ -1060,6 +1060,11 @@ def main():
                     if q and len(sel) < cap:
                         sel.append(q.pop(0))
                 queues = [q for q in queues if q]
+        if rule.get("shuffle_top"):        # rotate the best N each run, so emails and RSS don't look the same daily
+            n = int(rule["shuffle_top"])
+            head = sel[:n]
+            random.shuffle(head)
+            sel = head + sel[n:]
         if rule.get("fill") and len(sel) < cap:
             # Top up with the same stores' best deals when there aren't enough matches
             base_rule = {k: v for k, v in rule.items() if k in ("programs", "brands", "exclude")}

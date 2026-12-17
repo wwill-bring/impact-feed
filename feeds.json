@@ -724,5 +724,23 @@
     ],
     "max_items": 30,
     "sort": "payout"
+  },
+  "bestbuy-tvs-earnings": {
+    "programs": [
+      "best buy"
+    ],
+    "departments": [
+      "tvs"
+    ],
+    "exclude": [
+      "mount",
+      "stand",
+      "cable",
+      "remote",
+      "antenna"
+    ],
+    "sort": "earnings",
+    "max_items": 30,
+    "shuffle_top": 12
   }
 }
