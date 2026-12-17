@@ -31,6 +31,9 @@ html,body{overflow:hidden}
 <div id="w" class="bmtn-deals"></div>
 <script>
   var p = new URLSearchParams(location.search), w = document.getElementById("w");
+  // &line=0 hides the colored line above the heading (for pages that draw their own section dividers)
+  if (p.get("line") === "0") document.head.insertAdjacentHTML("beforeend",
+    "<style>.bmtn-deals .bmtn-deals__head{border-top:0 !important;padding-top:0 !important}</style>");
   ["feed","count","title","brand","program","shuffle","disclosure","color","tag","pool"].forEach(function (k) { if (p.has(k)) w.setAttribute("data-" + k, p.get(k)); });
 </script>
 <script src="widget.js"></script>
