@@ -8,6 +8,7 @@
  *   data-feed        feed name from feeds.json (default "all")
  *   data-count       number of products (default 4)
  *   data-title       heading text (default "Shop the deals"); data-title="" hides it
+ *   data-pool        how many of the top products to pick from at random (default 24)
  *   data-shuffle     "false" to always show the top products in order (default: random pick from the top 24)
  *   data-brand       only show products whose brand contains this text
  *   data-program     only show products from one affiliate program, e.g. "cabela"
@@ -85,6 +86,7 @@
     var brand = (el.getAttribute("data-brand") || "").toLowerCase();
     var program = (el.getAttribute("data-program") || "").toLowerCase().replace(/'/g, "");
     var doShuffle = el.getAttribute("data-shuffle") !== "false";
+    var pool = parseInt(el.getAttribute("data-pool"), 10) || 24;   // pick at random from the top N
     var disclosure = el.getAttribute("data-disclosure") || DISCLOSURE;
     // subId3: the story. Set data-tag / &tag= to label it; otherwise the page's address is used when known.
     var tag = el.getAttribute("data-tag") || (window.top === window.self ? location.pathname.split("/").filter(Boolean).pop() : "") || "";
@@ -96,7 +98,7 @@
         return i.url && (!brand || (i.brand || "").toLowerCase().indexOf(brand) > -1) &&
           (!program || (i.program || "").toLowerCase().replace(/'/g, "").indexOf(program) > -1);
       });
-      if (doShuffle) items = shuffle(items.slice(0, Math.max(24, count)));
+      if (doShuffle) items = shuffle(items.slice(0, Math.max(pool, count)));
       items = items.slice(0, count);
       if (!items.length) { el.style.display = "none"; return; }
 
