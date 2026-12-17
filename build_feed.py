@@ -560,6 +560,11 @@ def matches(item, rule):
     depts = [d.lower() for d in rule.get("departments", [])]
     if depts and not any(d in item.get("_deptpath", "") or d in item.get("_cattext", "") for d in depts):
         return False
+    price = item.get("price")
+    if "max_price" in rule and (price is None or price > float(rule["max_price"])):
+        return False
+    if "min_price" in rule and (price is None or price < float(rule["min_price"])):
+        return False
     if "min_payout" in rule and (item.get("_rate") is None or item["_rate"] < float(rule["min_payout"])):
         return False
     t = item["_text"]
@@ -569,6 +574,9 @@ def matches(item, rule):
     if brands and not any(b in item["brand"].lower() for b in brands):
         return False
     if inc and not any(has(w) for w in inc):
+        return False
+    also = [w.lower() for w in rule.get("also_include", [])]   # a second list the product must ALSO match
+    if also and not any(has(w) for w in also):
         return False
     return True
 
