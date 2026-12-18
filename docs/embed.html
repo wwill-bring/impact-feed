@@ -48,8 +48,25 @@ html,body{overflow:hidden}
     grid.style.setProperty("--cols", cols);
     for (var i = 0; i < cards.length; i++) cards[i].classList.toggle("is-hidden", i >= cols);
   }
-  new MutationObserver(fit).observe(w, { childList: true, subtree: true });
-  window.addEventListener("resize", fit);
+  // Safety net: if the page gives the frame less height than the cards need (some phone themes
+  // shrink iframes), scale the whole row down so prices and Shop now buttons always show.
+  var busy = false;
+  function shrink() {
+    if (busy) return; busy = true;
+    w.style.transform = ""; w.style.width = "";
+    fit();
+    var h = w.offsetHeight + 4, s = Math.min(1, window.innerHeight / h);
+    if (s < 1) {
+      w.style.transformOrigin = "top left";
+      w.style.transform = "scale(" + s + ")";
+      w.style.width = (document.documentElement.clientWidth - 8) / s + "px";
+      fit();
+    }
+    setTimeout(function () { busy = false; }, 0);
+  }
+  new MutationObserver(shrink).observe(w, { childList: true, subtree: true });
+  window.addEventListener("resize", shrink);
+  window.addEventListener("load", shrink);
 </script>
 </body>
 </html>
